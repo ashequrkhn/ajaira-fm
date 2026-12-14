@@ -2,6 +2,12 @@
 
 A fast, low-latency Windows desktop soundboard built with **Rust**, **Tauri v2**, and **React**, featuring real-time microphone + soundboard mixing, live 0 to -100 dB metering, audio trimming on import, dynamic tags/categories, and a global radial hotkey wheel.
 
+## Download & Install (Windows x64)
+
+1. Download **`Ajaira FM_0.2.0_x64-setup.exe`** from the **[Latest GitHub Release](https://github.com/ashequrkhn/ajaira-fm/releases/latest)**.
+2. Run the installer—it automatically checks for and installs **Microsoft Edge WebView2 Runtime** if missing, and comes pre-packaged with the full soundboard clip pack.
+3. Launch **Ajaira FM** from the Desktop or Start Menu shortcut.
+
 ---
 
 ## Screenshots
