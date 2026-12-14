@@ -4,8 +4,12 @@ A fast, low-latency Windows desktop soundboard built with **Rust**, **Tauri v2**
 
 ## Download & Install (Windows x64)
 
-1. Download **`Ajaira FM_0.2.0_x64-setup.exe`** from the **[Latest GitHub Release](https://github.com/ashequrkhn/ajaira-fm/releases/latest)**.
-2. Run the installer—it automatically checks for and installs **Microsoft Edge WebView2 Runtime** if missing, and comes pre-packaged with the full soundboard clip pack.
+No **Rust**, **Node.js**, or manual dependencies are required—just download and run the installer:
+
+1. Download **`Ajaira FM_0.2.0_x64-setup.exe`** directly ([**Direct Download (v0.2.0)**](https://github.com/ashequrkhn/ajaira-fm/releases/download/v0.2.0/Ajaira.FM_0.2.0_x64-setup.exe)) or from the **[GitHub Releases](https://github.com/ashequrkhn/ajaira-fm/releases/latest)** page.
+2. Run the installer:
+   - Automatically checks for and installs **Microsoft Edge WebView2 Runtime** if missing on your PC.
+   - Includes the full **soundpack** (`clips/` + `soundboard.json`), seeded automatically on first launch.
 3. Launch **Ajaira FM** from the Desktop or Start Menu shortcut.
 
 ---
