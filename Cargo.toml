@@ -1,0 +1,21 @@
+[package]
+name = "soundboard"
+version = "0.1.0"
+edition = "2021"
+description = "Native Windows local soundboard with WASAPI I/O mixer and audio trimming"
+
+[dependencies]
+eframe = "0.31"
+egui-phosphor = "0.9"
+cpal = "0.15"
+ringbuf = "0.4"
+symphonia = { version = "0.5", features = ["mp3", "wav", "ogg", "flac", "aac", "isomp4", "pcm", "vorbis"] }
+hound = "3.5"
+rfd = "0.15"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
