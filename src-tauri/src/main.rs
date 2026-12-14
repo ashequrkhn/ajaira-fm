@@ -486,8 +486,67 @@ fn clean_tags(tags: &[String]) -> Vec<String> {
     out
 }
 
+fn copy_dir_if_missing(src: &PathBuf, dst: &PathBuf) {
+    let Ok(entries) = std::fs::read_dir(src) else {
+        return;
+    };
+    let _ = std::fs::create_dir_all(dst);
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let target = dst.join(entry.file_name());
+        if path.is_dir() {
+            copy_dir_if_missing(&path, &target);
+        } else if !target.exists() {
+            let _ = std::fs::copy(&path, &target);
+        }
+    }
+}
+
+fn resolve_root_dir() -> PathBuf {
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    if cwd.join("soundboard.json").exists() || cwd.join("clips").is_dir() {
+        return cwd;
+    }
+
+    let data_dir = std::env::var_os("APPDATA")
+        .or_else(|| std::env::var_os("LOCALAPPDATA"))
+        .map(|base| PathBuf::from(base).join("Ajaira FM"))
+        .unwrap_or(cwd);
+
+    let _ = std::fs::create_dir_all(&data_dir);
+
+    if !data_dir.join("soundboard.json").exists() {
+        if let Some(exe_dir) = std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(|d| d.to_path_buf()))
+        {
+            let candidates = [
+                exe_dir.clone(),
+                exe_dir.join("_up_"),
+                exe_dir.join("resources"),
+            ];
+            for res_dir in &candidates {
+                let res_clips = res_dir.join("clips");
+                if res_clips.is_dir() {
+                    copy_dir_if_missing(&res_clips, &data_dir.join("clips"));
+                }
+                if res_dir.join("soundboard.json").exists() {
+                    let mut cfg = load_config(res_dir);
+                    cfg.io.input_device = None;
+                    cfg.io.output_device = None;
+                    cfg.io.monitor_device = None;
+                    let _ = save_config(&data_dir, &cfg);
+                    break;
+                }
+            }
+        }
+    }
+
+    data_dir
+}
+
 fn main() {
-    let root_dir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let root_dir = resolve_root_dir();
     let mut config = load_config(&root_dir);
 
     if config.io.input_device.is_none() {

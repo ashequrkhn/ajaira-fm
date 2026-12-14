@@ -57,7 +57,12 @@
     }
   },
   "bundle": {
-    "active": false,
+    "active": true,
+    "targets": ["nsis"],
+    "resources": [
+      "../soundboard.json",
+      "../clips/**/*"
+    ],
     "icon": [
       "../soundboard.ico",
       "../soundboard_icon.png"
