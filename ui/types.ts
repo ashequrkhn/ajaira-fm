@@ -33,6 +33,8 @@ export interface IoSettings {
   output_device: string | null;
   monitor_device: string | null;
   input_level: number;
+  output_mic_level: number;
+  output_clips_level: number;
   monitor_mic_level: number;
   monitor_clips_level: number;
   overlap_mode: boolean;

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
@@ -36,13 +37,13 @@ import {
 } from "./types";
 
 const EMPTY_METERS: MeterSnapshot = {
-  input_db: 0,
-  output_total_db: 0,
-  output_clips_db: 0,
-  output_mic_db: 0,
-  monitor_total_db: 0,
-  monitor_clips_db: 0,
-  monitor_mic_db: 0,
+  input_db: -100,
+  output_total_db: -100,
+  output_clips_db: -100,
+  output_mic_db: -100,
+  monitor_total_db: -100,
+  monitor_clips_db: -100,
+  monitor_mic_db: -100,
 };
 
 function VerticalMeters({
@@ -55,30 +56,30 @@ function VerticalMeters({
     <div className="vmeters-wrap">
       <div className="vmeter-scale">
         <span className="vmeter-tick" style={{ top: "2%" }}>
-          100
+          0
         </span>
         <span className="vmeter-tick" style={{ top: "26%" }}>
-          75
+          -25
         </span>
         <span className="vmeter-tick" style={{ top: "50%" }}>
-          50
+          -50
         </span>
         <span className="vmeter-tick" style={{ top: "74%" }}>
-          25
+          -75
         </span>
         <span className="vmeter-tick" style={{ top: "96%" }}>
-          0
+          -100
         </span>
       </div>
       <div className="vmeter-cols">
         {channels.map((ch) => {
-          const val = Math.max(0, Math.min(100, ch.db));
-          const norm = val / 100;
+          const val = Math.max(-100, Math.min(0, ch.db));
+          const norm = (val + 100) / 100;
           const lit = Math.round(norm * segments);
           const valColor =
-            val > 90
+            val > -10
               ? "#EF4444"
-              : val > 72
+              : val > -28
               ? "#F59E0B"
               : "var(--text-muted)";
           return (
@@ -120,6 +121,123 @@ function VerticalMeters({
   );
 }
 
+const SLIDER_TICKS = [
+  { pct: 0, label: "0%", cls: "first" },
+  { pct: 25, label: "50%", cls: "" },
+  { pct: 50, label: "100%", cls: "" },
+  { pct: 75, label: "150%", cls: "" },
+  { pct: 100, label: "200%", cls: "last" },
+];
+
+const SLIDER_SNAP_POINTS = [0, 0.5, 1.0, 1.5, 2.0];
+const SLIDER_SNAP_THRESHOLD = 0.04;
+
+function snapVolume(val: number): number {
+  for (const pt of SLIDER_SNAP_POINTS) {
+    if (Math.abs(val - pt) <= SLIDER_SNAP_THRESHOLD) {
+      return pt;
+    }
+  }
+  return val;
+}
+
+function VolumeSlider({
+  label,
+  value,
+  onChange,
+  onCommit,
+}: {
+  label: string;
+  value: number;
+  onChange: (val: number) => void;
+  onCommit: () => void;
+}) {
+  const rowRef = useRef<HTMLDivElement | null>(null);
+  const pointerActiveRef = useRef(false);
+  const commitTimerRef = useRef<number | null>(null);
+  const latestRef = useRef({ value, onChange, onCommit });
+  latestRef.current = { value, onChange, onCommit };
+
+  useEffect(() => {
+    const el = rowRef.current;
+    if (!el) return;
+    const handleWheel = (e: WheelEvent) => {
+      if (e.deltaY === 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const { value: cur, onChange: emitChange, onCommit: emitCommit } = latestRef.current;
+      const dir = e.deltaY < 0 ? 1 : -1;
+      const step = e.shiftKey ? 0.01 : 0.02;
+      const next = Math.max(0, Math.min(2, Math.round((cur + dir * step) * 100) / 100));
+      if (next !== cur) {
+        emitChange(next);
+      }
+      if (commitTimerRef.current !== null) {
+        window.clearTimeout(commitTimerRef.current);
+      }
+      commitTimerRef.current = window.setTimeout(() => {
+        commitTimerRef.current = null;
+        emitCommit();
+      }, 250);
+    };
+    el.addEventListener("wheel", handleWheel, { passive: false });
+    return () => {
+      el.removeEventListener("wheel", handleWheel);
+      if (commitTimerRef.current !== null) {
+        window.clearTimeout(commitTimerRef.current);
+      }
+    };
+  }, []);
+
+  const pct = Math.max(0, Math.min(100, (value / 2.0) * 100));
+  return (
+    <div className="slider-row" ref={rowRef}>
+      <div className="slider-label">
+        <span>{label}</span>
+        <span>{Math.round(value * 100)}%</span>
+      </div>
+      <div className="slider-track-wrap">
+        <div className="slider-rail" />
+        <div className="slider-fill-glow" style={{ width: `${pct}%` }} />
+        <input
+          type="range"
+          min={0}
+          max={2}
+          step={0.01}
+          value={value}
+          onPointerDown={() => {
+            pointerActiveRef.current = true;
+          }}
+          onChange={(e) => {
+            const raw = parseFloat(e.target.value);
+            onChange(pointerActiveRef.current ? snapVolume(raw) : raw);
+          }}
+          onPointerUp={() => {
+            pointerActiveRef.current = false;
+            onCommit();
+          }}
+          onPointerCancel={() => {
+            pointerActiveRef.current = false;
+          }}
+          onKeyUp={onCommit}
+        />
+      </div>
+      <div className="slider-ticks">
+        {SLIDER_TICKS.map((t) => (
+          <div
+            key={t.label}
+            className={`slider-tick ${t.cls}`}
+            style={{ left: `${t.pct}%` }}
+          >
+            <span className="slider-tick-mark" />
+            <span>{t.label}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const [state, setState] = useState<FullStateDto | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -134,6 +252,8 @@ export default function App() {
   const [catMenuOpen, setCatMenuOpen] = useState(false);
   const [catFilterText, setCatFilterText] = useState("");
   const [showIo, setShowIo] = useState(true);
+  const [ioWidth, setIoWidth] = useState(350);
+  const [resizingIo, setResizingIo] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [draggingFile, setDraggingFile] = useState(false);
 
@@ -165,12 +285,48 @@ export default function App() {
   const searchRef = useRef<HTMLDivElement>(null);
   const catRef = useRef<HTMLDivElement>(null);
   const waveTrimRef = useRef<HTMLDivElement>(null);
+  const prevThemeRef = useRef<ThemeOption | null>(null);
+  const themeTimerRef = useRef<number | null>(null);
+
+  const applyTheme = (
+    nextTheme: ThemeOption,
+    animate: boolean,
+    syncStateUpdate?: () => void
+  ) => {
+    const prev = prevThemeRef.current;
+    prevThemeRef.current = nextTheme;
+    const commitDom = () => {
+      if (syncStateUpdate) {
+        flushSync(syncStateUpdate);
+      }
+      document.documentElement.setAttribute("data-theme", nextTheme);
+    };
+
+    if (animate && prev && prev !== nextTheme) {
+      const doc = document as Document & {
+        startViewTransition?: (cb: () => void) => { finished: Promise<void> };
+      };
+      if (typeof doc.startViewTransition === "function") {
+        doc.startViewTransition(commitDom);
+        return;
+      }
+      document.documentElement.classList.add("theme-transitioning");
+      if (themeTimerRef.current !== null) {
+        window.clearTimeout(themeTimerRef.current);
+      }
+      themeTimerRef.current = window.setTimeout(() => {
+        document.documentElement.classList.remove("theme-transitioning");
+        themeTimerRef.current = null;
+      }, 420);
+    }
+    commitDom();
+  };
 
   useEffect(() => {
     invoke<FullStateDto>("get_state")
       .then((dto) => {
         setState(dto);
-        document.documentElement.setAttribute("data-theme", dto.io.theme);
+        applyTheme(dto.io.theme, false);
         if (dto.audio_error || dto.hotkey_error) {
           setStatusMsg(dto.audio_error || dto.hotkey_error);
         }
@@ -180,8 +336,7 @@ export default function App() {
       });
 
     const unlistenState = listen<FullStateDto>("state-updated", (e) => {
-      setState(e.payload);
-      document.documentElement.setAttribute("data-theme", e.payload.io.theme);
+      applyTheme(e.payload.io.theme, true, () => setState(e.payload));
       setStatusMsg(e.payload.audio_error || e.payload.hotkey_error || null);
     });
 
@@ -254,6 +409,21 @@ export default function App() {
       window.removeEventListener("mousedown", onClickOutside);
     };
   }, [searchOpen, catMenuOpen, importModal, inspectClip]);
+
+  useEffect(() => {
+    if (!resizingIo) return;
+    const onMove = (e: MouseEvent) => {
+      const next = Math.max(260, Math.min(620, window.innerWidth - e.clientX));
+      setIoWidth(next);
+    };
+    const onUp = () => setResizingIo(false);
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+  }, [resizingIo]);
 
   async function openImportFromPath(
     path: string,
@@ -671,9 +841,15 @@ export default function App() {
             <select
               className="select-btn"
               value={state.io.theme}
-              onChange={(e) =>
-                invoke("set_theme", { theme: e.target.value as ThemeOption })
-              }
+              onChange={(e) => {
+                const nextTheme = e.target.value as ThemeOption;
+                applyTheme(nextTheme, true, () =>
+                  setState((prev) =>
+                    prev ? { ...prev, io: { ...prev.io, theme: nextTheme } } : prev
+                  )
+                );
+                invoke("set_theme", { theme: nextTheme });
+              }}
             >
               {THEME_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>
@@ -844,9 +1020,15 @@ export default function App() {
           )}
         </main>
 
-        {/* Right I/O Mixer Panel */}
+        {/* Right I/O Mixer Panel (Resizable) */}
         {showIo && (
-          <aside className="io-panel">
+          <>
+            <div
+              className={`io-resizer ${resizingIo ? "resizing" : ""}`}
+              onMouseDown={() => setResizingIo(true)}
+              title="Drag to resize I/O Mixer"
+            />
+            <aside className="io-panel" style={{ width: `${ioWidth}px` }}>
             <div
               style={{
                 display: "flex",
@@ -908,32 +1090,23 @@ export default function App() {
                   </option>
                 ))}
               </select>
-              <div className="slider-row">
-                <div className="slider-label">
-                  <span>Input Level</span>
-                  <span>{Math.round(state.io.input_level * 100)}%</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={1.5}
-                  step={0.01}
-                  value={state.io.input_level}
-                  onChange={(e) => {
-                    const val = parseFloat(e.target.value);
-                    setState((prev) =>
-                      prev ? { ...prev, io: { ...prev.io, input_level: val } } : prev
-                    );
-                    invoke("set_live_gains", {
-                      inputLevel: val,
-                      monitorMicLevel: state.io.monitor_mic_level,
-                      monitorClipsLevel: state.io.monitor_clips_level,
-                    });
-                  }}
-                  onPointerUp={() => invoke("save_io_gains")}
-                  onKeyUp={() => invoke("save_io_gains")}
-                />
-              </div>
+              <VolumeSlider
+                label="Input Level"
+                value={state.io.input_level}
+                onChange={(val) => {
+                  setState((prev) =>
+                    prev ? { ...prev, io: { ...prev.io, input_level: val } } : prev
+                  );
+                  invoke("set_live_gains", {
+                    inputLevel: val,
+                    outputMicLevel: state.io.output_mic_level,
+                    outputClipsLevel: state.io.output_clips_level,
+                    monitorMicLevel: state.io.monitor_mic_level,
+                    monitorClipsLevel: state.io.monitor_clips_level,
+                  });
+                }}
+                onCommit={() => invoke("save_io_gains")}
+              />
               <VerticalMeters
                 channels={[{ label: "Mic In", db: meters.input_db }]}
               />
@@ -963,6 +1136,47 @@ export default function App() {
                   </option>
                 ))}
               </select>
+              <VolumeSlider
+                label="Output Mic"
+                value={state.io.output_mic_level}
+                onChange={(val) => {
+                  setState((prev) =>
+                    prev
+                      ? { ...prev, io: { ...prev.io, output_mic_level: val } }
+                      : prev
+                  );
+                  invoke("set_live_gains", {
+                    inputLevel: state.io.input_level,
+                    outputMicLevel: val,
+                    outputClipsLevel: state.io.output_clips_level,
+                    monitorMicLevel: state.io.monitor_mic_level,
+                    monitorClipsLevel: state.io.monitor_clips_level,
+                  });
+                }}
+                onCommit={() => invoke("save_io_gains")}
+              />
+              <VolumeSlider
+                label="Output Soundboard"
+                value={state.io.output_clips_level}
+                onChange={(val) => {
+                  setState((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          io: { ...prev.io, output_clips_level: val },
+                        }
+                      : prev
+                  );
+                  invoke("set_live_gains", {
+                    inputLevel: state.io.input_level,
+                    outputMicLevel: state.io.output_mic_level,
+                    outputClipsLevel: val,
+                    monitorMicLevel: state.io.monitor_mic_level,
+                    monitorClipsLevel: state.io.monitor_clips_level,
+                  });
+                }}
+                onCommit={() => invoke("save_io_gains")}
+              />
               <VerticalMeters
                 channels={[
                   { label: "Total", db: meters.output_total_db },
@@ -996,62 +1210,44 @@ export default function App() {
                   </option>
                 ))}
               </select>
-              <div className="slider-row">
-                <div className="slider-label">
-                  <span>Monitor Mic</span>
-                  <span>{Math.round(state.io.monitor_mic_level * 100)}%</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={1.5}
-                  step={0.01}
-                  value={state.io.monitor_mic_level}
-                  onChange={(e) => {
-                    const val = parseFloat(e.target.value);
-                    setState((prev) =>
-                      prev
-                        ? { ...prev, io: { ...prev.io, monitor_mic_level: val } }
-                        : prev
-                    );
-                    invoke("set_live_gains", {
-                      inputLevel: state.io.input_level,
-                      monitorMicLevel: val,
-                      monitorClipsLevel: state.io.monitor_clips_level,
-                    });
-                  }}
-                  onPointerUp={() => invoke("save_io_gains")}
-                  onKeyUp={() => invoke("save_io_gains")}
-                />
-              </div>
-              <div className="slider-row">
-                <div className="slider-label">
-                  <span>Monitor Soundboard</span>
-                  <span>{Math.round(state.io.monitor_clips_level * 100)}%</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={1.5}
-                  step={0.01}
-                  value={state.io.monitor_clips_level}
-                  onChange={(e) => {
-                    const val = parseFloat(e.target.value);
-                    setState((prev) =>
-                      prev
-                        ? { ...prev, io: { ...prev.io, monitor_clips_level: val } }
-                        : prev
-                    );
-                    invoke("set_live_gains", {
-                      inputLevel: state.io.input_level,
-                      monitorMicLevel: state.io.monitor_mic_level,
-                      monitorClipsLevel: val,
-                    });
-                  }}
-                  onPointerUp={() => invoke("save_io_gains")}
-                  onKeyUp={() => invoke("save_io_gains")}
-                />
-              </div>
+              <VolumeSlider
+                label="Monitor Mic"
+                value={state.io.monitor_mic_level}
+                onChange={(val) => {
+                  setState((prev) =>
+                    prev
+                      ? { ...prev, io: { ...prev.io, monitor_mic_level: val } }
+                      : prev
+                  );
+                  invoke("set_live_gains", {
+                    inputLevel: state.io.input_level,
+                    outputMicLevel: state.io.output_mic_level,
+                    outputClipsLevel: state.io.output_clips_level,
+                    monitorMicLevel: val,
+                    monitorClipsLevel: state.io.monitor_clips_level,
+                  });
+                }}
+                onCommit={() => invoke("save_io_gains")}
+              />
+              <VolumeSlider
+                label="Monitor Soundboard"
+                value={state.io.monitor_clips_level}
+                onChange={(val) => {
+                  setState((prev) =>
+                    prev
+                      ? { ...prev, io: { ...prev.io, monitor_clips_level: val } }
+                      : prev
+                  );
+                  invoke("set_live_gains", {
+                    inputLevel: state.io.input_level,
+                    outputMicLevel: state.io.output_mic_level,
+                    outputClipsLevel: state.io.output_clips_level,
+                    monitorMicLevel: state.io.monitor_mic_level,
+                    monitorClipsLevel: val,
+                  });
+                }}
+                onCommit={() => invoke("save_io_gains")}
+              />
               <VerticalMeters
                 channels={[
                   { label: "Total", db: meters.monitor_total_db },
@@ -1061,6 +1257,7 @@ export default function App() {
               />
             </div>
           </aside>
+          </>
         )}
       </div>
 

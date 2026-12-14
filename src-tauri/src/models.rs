@@ -129,6 +129,10 @@ pub enum ThemeOption {
     StudioDark,
 }
 
+fn default_gain_one() -> f32 {
+    1.0
+}
+
 /// Persistent I/O device and gain settings.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct IoSettings {
@@ -136,6 +140,10 @@ pub struct IoSettings {
     pub output_device: Option<String>,
     pub monitor_device: Option<String>,
     pub input_level: f32,
+    #[serde(default = "default_gain_one")]
+    pub output_mic_level: f32,
+    #[serde(default = "default_gain_one")]
+    pub output_clips_level: f32,
     pub monitor_mic_level: f32,
     pub monitor_clips_level: f32,
     pub overlap_mode: bool,
@@ -154,6 +162,8 @@ impl Default for IoSettings {
             output_device: None,
             monitor_device: None,
             input_level: 1.0,
+            output_mic_level: 1.0,
+            output_clips_level: 1.0,
             monitor_mic_level: 0.0,
             monitor_clips_level: 1.0,
             overlap_mode: true,

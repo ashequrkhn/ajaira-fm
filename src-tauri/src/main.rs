@@ -147,11 +147,15 @@ fn stop_all(state: State<'_, AppState>) {
 fn set_live_gains(
     state: State<'_, AppState>,
     input_level: f32,
+    output_mic_level: f32,
+    output_clips_level: f32,
     monitor_mic_level: f32,
     monitor_clips_level: f32,
 ) {
     let mut cfg = state.config.lock().unwrap();
     cfg.io.input_level = input_level;
+    cfg.io.output_mic_level = output_mic_level;
+    cfg.io.output_clips_level = output_clips_level;
     cfg.io.monitor_mic_level = monitor_mic_level;
     cfg.io.monitor_clips_level = monitor_clips_level;
     state.audio.lock().unwrap().update_gains(&cfg.io);

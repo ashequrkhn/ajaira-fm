@@ -283,6 +283,7 @@ function WheelApp() {
             placeholder="Type clip name or tag..."
             style={{
               width: "100%",
+              boxSizing: "border-box",
               height: "34px",
               padding: "0 10px",
               borderRadius: "8px",

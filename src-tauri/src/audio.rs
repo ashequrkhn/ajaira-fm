@@ -22,10 +22,10 @@ fn load_f32(atom: &AtomicU32) -> f32 {
     f32::from_bits(atom.load(Ordering::Relaxed))
 }
 
-/// Convert linear peak amplitude (0.0..=1.0+) to linear `0.0..=100.0` meter level.
+/// Convert linear peak amplitude (0.0..=1.0+) to linear `-100.0..=0.0` meter level.
 #[inline]
-pub fn linear_to_level_100(linear: f32) -> f32 {
-    linear.clamp(0.0, 1.0) * 100.0
+pub fn linear_to_neg100_linear(linear: f32) -> f32 {
+    linear.clamp(0.0, 1.0) * 100.0 - 100.0
 }
 
 /// Convert linear peak amplitude (0.0..=1.0+) to dBFS clamped to `-100.0..=0.0`.
@@ -77,6 +77,8 @@ struct ActiveClip {
 
 struct SharedAudioState {
     input_level: AtomicU32,
+    output_mic_level: AtomicU32,
+    output_clips_level: AtomicU32,
     monitor_mic_level: AtomicU32,
     monitor_clips_level: AtomicU32,
 
@@ -100,6 +102,8 @@ impl SharedAudioState {
     fn new(settings: &IoSettings) -> Self {
         Self {
             input_level: AtomicU32::new(settings.input_level.to_bits()),
+            output_mic_level: AtomicU32::new(settings.output_mic_level.to_bits()),
+            output_clips_level: AtomicU32::new(settings.output_clips_level.to_bits()),
             monitor_mic_level: AtomicU32::new(settings.monitor_mic_level.to_bits()),
             monitor_clips_level: AtomicU32::new(settings.monitor_clips_level.to_bits()),
             input_peak: AtomicU32::new(0.0f32.to_bits()),
@@ -235,19 +239,21 @@ impl AudioEngine {
 
     pub fn update_gains(&self, settings: &IoSettings) {
         store_f32(&self.shared.input_level, settings.input_level);
+        store_f32(&self.shared.output_mic_level, settings.output_mic_level);
+        store_f32(&self.shared.output_clips_level, settings.output_clips_level);
         store_f32(&self.shared.monitor_mic_level, settings.monitor_mic_level);
         store_f32(&self.shared.monitor_clips_level, settings.monitor_clips_level);
     }
 
     pub fn meters(&self) -> MeterSnapshot {
         MeterSnapshot {
-            input_db: linear_to_level_100(load_f32(&self.shared.input_peak)),
-            output_total_db: linear_to_level_100(load_f32(&self.shared.output_total_peak)),
-            output_clips_db: linear_to_level_100(load_f32(&self.shared.output_clips_peak)),
-            output_mic_db: linear_to_level_100(load_f32(&self.shared.output_mic_peak)),
-            monitor_total_db: linear_to_level_100(load_f32(&self.shared.monitor_total_peak)),
-            monitor_clips_db: linear_to_level_100(load_f32(&self.shared.monitor_clips_peak)),
-            monitor_mic_db: linear_to_level_100(load_f32(&self.shared.monitor_mic_peak)),
+            input_db: linear_to_neg100_linear(load_f32(&self.shared.input_peak)),
+            output_total_db: linear_to_neg100_linear(load_f32(&self.shared.output_total_peak)),
+            output_clips_db: linear_to_neg100_linear(load_f32(&self.shared.output_clips_peak)),
+            output_mic_db: linear_to_neg100_linear(load_f32(&self.shared.output_mic_peak)),
+            monitor_total_db: linear_to_neg100_linear(load_f32(&self.shared.monitor_total_peak)),
+            monitor_clips_db: linear_to_neg100_linear(load_f32(&self.shared.monitor_clips_peak)),
+            monitor_mic_db: linear_to_neg100_linear(load_f32(&self.shared.monitor_mic_peak)),
         }
     }
 
@@ -679,7 +685,10 @@ fn build_output_stream(
                 load_f32(&shared.monitor_clips_level),
             )
         } else {
-            (1.0f32, 1.0f32)
+            (
+                load_f32(&shared.output_mic_level),
+                load_f32(&shared.output_clips_level),
+            )
         };
 
         let mut peak_total = 0.0f32;
