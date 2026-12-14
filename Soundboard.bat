@@ -1,12 +1,13 @@
 @echo off
 cd /d "%~dp0"
-if exist "target\release\soundboard.exe" (
-    start "" "target\release\soundboard.exe"
+if exist "src-tauri\target\release\ajaira-fm.exe" (
+    start "" "src-tauri\target\release\ajaira-fm.exe"
 ) else (
-    echo soundboard.exe not found. Building release binary...
-    cargo build --release
-    if exist "target\release\soundboard.exe" (
-        start "" "target\release\soundboard.exe"
+    echo Building Ajaira FM...
+    npm run build
+    cargo build --release --manifest-path "src-tauri\Cargo.toml" --features tauri/custom-protocol
+    if exist "src-tauri\target\release\ajaira-fm.exe" (
+        start "" "src-tauri\target\release\ajaira-fm.exe"
     ) else (
         echo Build failed.
         pause
