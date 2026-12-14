@@ -3,11 +3,14 @@ import { flushSync } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
+  Copy,
   Crosshair,
   Headphones,
   Mic,
+  Minus,
   MoreHorizontal,
   Palette,
   Play,
@@ -256,6 +259,7 @@ export default function App() {
   const [resizingIo, setResizingIo] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [draggingFile, setDraggingFile] = useState(false);
+  const [isMaximized, setIsMaximized] = useState(false);
 
   // Inspect Modal
   const [inspectClip, setInspectClip] = useState<{
@@ -340,6 +344,12 @@ export default function App() {
       setStatusMsg(e.payload.audio_error || e.payload.hotkey_error || null);
     });
 
+    const appWin = getCurrentWindow();
+    appWin.isMaximized().then(setIsMaximized).catch(() => {});
+    const unlistenResize = appWin.onResized(() => {
+      appWin.isMaximized().then(setIsMaximized).catch(() => {});
+    });
+
     let unlistenDrop: Promise<() => void> | null = null;
     try {
       unlistenDrop = getCurrentWebview().onDragDropEvent((event) => {
@@ -374,6 +384,7 @@ export default function App() {
 
     return () => {
       unlistenState.then((fn) => fn()).catch(() => {});
+      unlistenResize.then((fn) => fn()).catch(() => {});
       unlistenDrop?.then((fn) => fn()).catch(() => {});
       clearInterval(timer);
     };
@@ -559,6 +570,41 @@ export default function App() {
 
   return (
     <div className="app-shell">
+      {/* Custom Themed Title Bar */}
+      <div className="titlebar" data-tauri-drag-region>
+        <div className="titlebar-left">
+          <span className="titlebar-dot" />
+          <span className="titlebar-title">Ajaira FM</span>
+        </div>
+        <div className="titlebar-controls">
+          <button
+            className="titlebar-btn"
+            title="Minimize"
+            onClick={() => getCurrentWindow().minimize()}
+          >
+            <Minus size={14} />
+          </button>
+          <button
+            className="titlebar-btn"
+            title={isMaximized ? "Restore" : "Maximize"}
+            onClick={() => getCurrentWindow().toggleMaximize()}
+          >
+            {isMaximized ? (
+              <Copy size={11} style={{ transform: "scaleX(-1)" }} />
+            ) : (
+              <Square size={11} />
+            )}
+          </button>
+          <button
+            className="titlebar-btn close"
+            title="Close"
+            onClick={() => getCurrentWindow().close()}
+          >
+            <X size={14} />
+          </button>
+        </div>
+      </div>
+
       {/* Top Control Bar */}
       <header className="topbar">
         <div className="topbar-left">

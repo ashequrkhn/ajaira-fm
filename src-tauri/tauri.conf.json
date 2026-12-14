@@ -18,8 +18,24 @@
         "height": 780,
         "minWidth": 880,
         "minHeight": 560,
+        "decorations": false,
         "resizable": true,
-        "center": true
+        "center": true,
+        "visible": false
+      },
+      {
+        "label": "splash",
+        "title": "Ajaira FM",
+        "url": "splash.html",
+        "width": 460,
+        "height": 460,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "resizable": false,
+        "skipTaskbar": true,
+        "center": true,
+        "shadow": false
       },
       {
         "label": "wheel",

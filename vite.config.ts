@@ -14,6 +14,7 @@ export default defineConfig({
       input: {
         main: resolve(__dirname, "index.html"),
         wheel: resolve(__dirname, "wheel.html"),
+        splash: resolve(__dirname, "splash.html"),
       },
     },
   },

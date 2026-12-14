@@ -463,6 +463,14 @@ fn toggle_wheel(app: AppHandle) {
     toggle_wheel_window(&app);
 }
 
+#[tauri::command]
+fn show_main_window(app: AppHandle) {
+    if let Some(main_win) = app.get_webview_window("main") {
+        let _ = main_win.show();
+        let _ = main_win.set_focus();
+    }
+}
+
 fn clean_tags(tags: &[String]) -> Vec<String> {
     let mut seen = std::collections::HashSet::new();
     let mut out = Vec::new();
@@ -553,6 +561,7 @@ fn main() {
             delete_clip,
             hide_wheel,
             toggle_wheel,
+            show_main_window,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Ajaira FM");
