@@ -31,13 +31,14 @@
     Delete "$SMPROGRAMS\$0\Uninstall ${PRODUCTNAME}.lnk"
     RMDir "$SMPROGRAMS\$0"
 
-    ; Remove all Ajaira FM user data, clips, config, and WebView2 cache
-    SetShellVarContext current
-    RMDir /r "$APPDATA\Ajaira FM"
-    RMDir /r "$LOCALAPPDATA\Ajaira FM"
-    RMDir /r "$APPDATA\${BUNDLEID}"
-    RMDir /r "$LOCALAPPDATA\${BUNDLEID}"
-    RMDir /r "$INSTDIR"
+    ; Honor the uninstaller's "Delete app data" checkbox before removing user clips/config/cache
+    ${If} $DeleteAppDataCheckboxState = 1
+      SetShellVarContext current
+      RMDir /r "$APPDATA\Ajaira FM"
+      RMDir /r "$LOCALAPPDATA\Ajaira FM"
+      RMDir /r "$APPDATA\${BUNDLEID}"
+      RMDir /r "$LOCALAPPDATA\${BUNDLEID}"
+    ${EndIf}
 
     ; Only uninstall WebView2 Runtime if this installer installed it
     ReadRegDWORD $0 HKCU "Software\Ajaira FM" "WebView2InstalledByUs"
