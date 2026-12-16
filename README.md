@@ -108,3 +108,11 @@ cargo build --release --manifest-path "src-tauri\Cargo.toml" --features tauri/cu
 ```
 
 The compiled executable will be at `src-tauri\target\release\ajaira-fm.exe`.
+
+---
+
+## Support Ajaira FM
+
+If Ajaira FM brought some laughs to your calls or saved you from wrestling with virtual audio routing, consider buying me a coffee! Every tip is genuinely appreciated and helps support future updates:
+
+[![Support on Ko-fi](https://img.shields.io/badge/Support%20on%20Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/ashequrkhan) — **[ko-fi.com/ashequrkhan](https://ko-fi.com/ashequrkhan)**

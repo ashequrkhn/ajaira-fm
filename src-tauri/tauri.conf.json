@@ -61,7 +61,8 @@
     "targets": ["nsis"],
     "windows": {
       "nsis": {
-        "installerHooks": "nsis-hooks.nsh"
+        "installerHooks": "nsis-hooks.nsh",
+        "startMenuFolder": "Ajaira FM"
       }
     },
     "resources": [
