@@ -1,6 +1,6 @@
 [package]
 name = "ajaira-fm"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 description = "Ajaira FM native Windows soundboard with WASAPI I/O mixer, radial wheel overlay, and Tauri v2 UI"
 
