@@ -45,12 +45,12 @@
     ${If} $0 = 1
       StrCpy $1 ""
       ${If} ${RunningX64}
-        ReadRegStr $1 HKLM "SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\${WEBVIEW2APPGUID}" "UninstallString"
+        ReadRegStr $1 HKLM "SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Microsoft EdgeWebView" "UninstallString"
       ${Else}
-        ReadRegStr $1 HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\${WEBVIEW2APPGUID}" "UninstallString"
+        ReadRegStr $1 HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Microsoft EdgeWebView" "UninstallString"
       ${EndIf}
       ${If} $1 == ""
-        ReadRegStr $1 HKCU "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\${WEBVIEW2APPGUID}" "UninstallString"
+        ReadRegStr $1 HKCU "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Microsoft EdgeWebView" "UninstallString"
       ${EndIf}
       ${If} $1 != ""
         DetailPrint "Removing WebView2 Runtime (installed by Ajaira FM)..."
