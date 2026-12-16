@@ -59,6 +59,11 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "windows": {
+      "nsis": {
+        "installerHooks": "nsis-hooks.nsh"
+      }
+    },
     "resources": [
       "../soundboard.json",
       "../clips/**/*"
