@@ -153,6 +153,10 @@ pub struct IoSettings {
     pub wheel_hotkey: WheelHotkeyOption,
     #[serde(default)]
     pub theme: ThemeOption,
+    #[serde(default)]
+    pub start_with_windows: bool,
+    #[serde(default)]
+    pub close_to_tray: bool,
 }
 
 impl Default for IoSettings {
@@ -170,6 +174,8 @@ impl Default for IoSettings {
             buffer_size: BufferSizeOption::Default,
             wheel_hotkey: WheelHotkeyOption::CtrlShiftS,
             theme: ThemeOption::BroadcastMidnight,
+            start_with_windows: false,
+            close_to_tray: false,
         }
     }
 }

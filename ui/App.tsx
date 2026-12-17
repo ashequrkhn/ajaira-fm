@@ -1302,6 +1302,57 @@ export default function App() {
                 ]}
               />
             </div>
+
+            {/* APP & TRAY */}
+            <div className="io-card">
+              <div className="io-card-title" style={{ color: "var(--primary)" }}>
+                App &amp; Tray
+              </div>
+              <label
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  fontSize: "12.5px",
+                  cursor: "pointer",
+                  padding: "2px 0",
+                }}
+              >
+                <span>Start with Windows</span>
+                <input
+                  type="checkbox"
+                  checked={state.io.start_with_windows}
+                  onChange={(e) =>
+                    invoke("set_app_behavior", {
+                      startWithWindows: e.target.checked,
+                      closeToTray: state.io.close_to_tray,
+                    })
+                  }
+                />
+              </label>
+              <label
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  fontSize: "12.5px",
+                  cursor: "pointer",
+                  padding: "2px 0",
+                }}
+              >
+                <span>Close minimizes to tray</span>
+                <input
+                  type="checkbox"
+                  checked={state.io.close_to_tray}
+                  onChange={(e) =>
+                    invoke("set_app_behavior", {
+                      startWithWindows: state.io.start_with_windows,
+                      closeToTray: e.target.checked,
+                    })
+                  }
+                />
+              </label>
+            </div>
           </aside>
           </>
         )}
