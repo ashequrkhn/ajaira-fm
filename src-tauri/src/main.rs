@@ -495,10 +495,22 @@ fn apply_windows_autostart(enabled: bool) -> Result<(), String> {
                 return Err("Windows registry returned an error enabling startup.".to_string());
             }
         } else {
-            let _ = std::process::Command::new("reg")
-                .args(["delete", RUN_KEY, "/v", VALUE_NAME, "/f"])
+            let exists = std::process::Command::new("reg")
+                .args(["query", RUN_KEY, "/v", VALUE_NAME])
                 .creation_flags(CREATE_NO_WINDOW)
-                .status();
+                .status()
+                .map_err(|e| format!("Failed to query startup registry: {}", e))?
+                .success();
+            if exists {
+                let status = std::process::Command::new("reg")
+                    .args(["delete", RUN_KEY, "/v", VALUE_NAME, "/f"])
+                    .creation_flags(CREATE_NO_WINDOW)
+                    .status()
+                    .map_err(|e| format!("Failed to remove startup registry entry: {}", e))?;
+                if !status.success() {
+                    return Err("Windows registry returned an error disabling startup.".to_string());
+                }
+            }
         }
     }
     #[cfg(not(target_os = "windows"))]
