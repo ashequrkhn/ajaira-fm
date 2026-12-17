@@ -10,6 +10,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
+use tauri::menu::MenuBuilder;
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use audio::{AudioEngine, ClipPlaybackProgress};
@@ -466,9 +468,73 @@ fn toggle_wheel(app: AppHandle) {
 #[tauri::command]
 fn show_main_window(app: AppHandle) {
     if let Some(main_win) = app.get_webview_window("main") {
+        let _ = main_win.unminimize();
         let _ = main_win.show();
         let _ = main_win.set_focus();
     }
+}
+
+fn apply_windows_autostart(enabled: bool) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+        const VALUE_NAME: &str = "Ajaira FM";
+
+        if enabled {
+            let exe = std::env::current_exe()
+                .map_err(|e| format!("Failed to locate executable: {}", e))?;
+            let cmd_val = format!("\"{}\" --minimized", exe.display());
+            let status = std::process::Command::new("reg")
+                .args(["add", RUN_KEY, "/v", VALUE_NAME, "/t", "REG_SZ", "/d", &cmd_val, "/f"])
+                .creation_flags(CREATE_NO_WINDOW)
+                .status()
+                .map_err(|e| format!("Failed to update startup registry: {}", e))?;
+            if !status.success() {
+                return Err("Windows registry returned an error enabling startup.".to_string());
+            }
+        } else {
+            let exists = std::process::Command::new("reg")
+                .args(["query", RUN_KEY, "/v", VALUE_NAME])
+                .creation_flags(CREATE_NO_WINDOW)
+                .status()
+                .map_err(|e| format!("Failed to query startup registry: {}", e))?
+                .success();
+            if exists {
+                let status = std::process::Command::new("reg")
+                    .args(["delete", RUN_KEY, "/v", VALUE_NAME, "/f"])
+                    .creation_flags(CREATE_NO_WINDOW)
+                    .status()
+                    .map_err(|e| format!("Failed to remove startup registry entry: {}", e))?;
+                if !status.success() {
+                    return Err("Windows registry returned an error disabling startup.".to_string());
+                }
+            }
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    let _ = enabled;
+    Ok(())
+}
+
+#[tauri::command]
+fn set_app_behavior(
+    app: AppHandle,
+    state: State<AppState>,
+    start_with_windows: bool,
+    close_to_tray: bool,
+) -> Result<FullStateDto, String> {
+    apply_windows_autostart(start_with_windows)?;
+    {
+        let mut cfg = state.config.lock().unwrap();
+        cfg.io.start_with_windows = start_with_windows;
+        cfg.io.close_to_tray = close_to_tray;
+        save_config(&state.root_dir, &cfg)?;
+    }
+    let dto = build_state_dto(&state);
+    let _ = app.emit("state-updated", dto.clone());
+    Ok(dto)
 }
 
 fn clean_tags(tags: &[String]) -> Vec<String> {
@@ -584,8 +650,20 @@ fn main() {
         })
         .on_window_event(|window, event| {
             if window.label() == "main" {
-                if let tauri::WindowEvent::CloseRequested { .. } = event {
-                    window.app_handle().exit(0);
+                if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                    let close_to_tray = window
+                        .app_handle()
+                        .state::<AppState>()
+                        .config
+                        .lock()
+                        .map(|c| c.io.close_to_tray)
+                        .unwrap_or(false);
+                    if close_to_tray {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    } else {
+                        window.app_handle().exit(0);
+                    }
                 }
             } else if window.label() == "wheel" {
                 if let tauri::WindowEvent::Focused(false) = event {
@@ -597,6 +675,46 @@ fn main() {
             let handle = app.handle().clone();
             let listener = GlobalHotkeyListener::new(handle, initial_hotkey);
             *app.state::<AppState>().hotkey.lock().unwrap() = Some(listener);
+
+            let menu = MenuBuilder::new(app)
+                .text("show", "Show Ajaira FM")
+                .text("wheel", "Toggle Hotkey Wheel")
+                .separator()
+                .text("quit", "Quit Ajaira FM")
+                .build()?;
+
+            let mut tray_builder = TrayIconBuilder::new()
+                .menu(&menu)
+                .tooltip("Ajaira FM")
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "show" => show_main_window(app.clone()),
+                    "wheel" => toggle_wheel_window(app),
+                    "quit" => app.exit(0),
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        show_main_window(tray.app_handle().clone());
+                    }
+                });
+
+            if let Some(icon) = app.default_window_icon() {
+                tray_builder = tray_builder.icon(icon.clone());
+            }
+            let _tray = tray_builder.build(app)?;
+
+            if std::env::args().any(|arg| arg == "--minimized") {
+                if let Some(splash) = app.get_webview_window("splash") {
+                    let _ = splash.close();
+                }
+            }
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -621,6 +739,7 @@ fn main() {
             hide_wheel,
             toggle_wheel,
             show_main_window,
+            set_app_behavior,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Ajaira FM");

@@ -41,6 +41,8 @@ export interface IoSettings {
   buffer_size: BufferSizeOption;
   wheel_hotkey: WheelHotkeyOption;
   theme: ThemeOption;
+  start_with_windows: boolean;
+  close_to_tray: boolean;
 }
 
 export interface FullStateDto {
